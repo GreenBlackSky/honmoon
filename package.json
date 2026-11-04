@@ -3,7 +3,13 @@
   "version": "0.4.0",
   "description": "Honmoon: the engine under Mira, Rumi and Zoey — the music model, spaced repetition, audio, notation drawing and the shared Svelte screens.",
   "license": "MIT",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GreenBlackSky/honmoon.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "svelte": "./src/lib/index.ts",
   "types": "./src/lib/index.ts",

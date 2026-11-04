@@ -1,0 +1,25 @@
+# Publishes @greenblacksky/honmoon to npmjs.com when a version tag (v0.5.0…) is pushed.
+# Release: `npm version minor` (or patch), then `git push --follow-tags`.
+# npm trusts this workflow through trusted publishing, so no token is stored here.
+name: Publish
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  id-token: write # proves to npm that this run is the trusted workflow
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest # trusted publishing needs a recent npm
+      - run: npm install
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm publish
