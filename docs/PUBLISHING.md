@@ -1,8 +1,9 @@
 # Publishing Honmoon and building the apps on GitHub
 
-Not set up yet. This is the plan for when the four repos are on GitHub
-(`github.com/GreenBlackSky/honmoon`, `/mira`, `/rumi`, `/zoey`) and you
-want GitHub to build (and later deploy) the apps for you.
+Set up: Honmoon is published on npmjs.com, publicly, and GitHub publishes
+each new version (`.github/workflows/publish.yml`, through trusted
+publishing). The app workflows for Mira, Rumi and Zoey are next. This page
+is how it works and how it was set up.
 
 The package is called **`@greenblacksky/honmoon`**. The scope (`@greenblacksky`)
 is your account name in lowercase, and the engine keeps its own name after

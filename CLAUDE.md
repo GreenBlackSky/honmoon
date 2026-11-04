@@ -184,9 +184,7 @@ Nothing below is built yet. In order:
    - Never downloads from YouTube; a video link is only kept for watching.
    - Step 0 is a phone test of separation speed. If the phone is too slow,
      a Cloud Run service does that one step.
-8. Later: publishing to npm so the apps can build on GitHub
-   (`docs/PUBLISHING.md`);
-   Capacitor for a native Android wrapper.
+8. Later: Capacitor for a native Android wrapper.
 
 ## Google backend: Firebase (planned, not started)
 

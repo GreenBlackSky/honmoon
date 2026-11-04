@@ -281,6 +281,4 @@ own change, and most need tests first.
 
 ## Later, not part of this plan
 
-- Publishing Honmoon to npm, so the apps can be built on GitHub
-  (`docs/PUBLISHING.md`).
 - Capacitor, if a real Android app is wanted besides the PWA.
