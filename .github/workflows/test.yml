@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Node 22's own npm 10 fails on this package ("reading 'edgesOut'"); npm 12 works.
+      - run: npm install -g npm@12
       - run: npm install
       - run: npm run format:check
       - run: npm run lint
