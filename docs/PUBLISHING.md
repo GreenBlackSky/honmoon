@@ -2,8 +2,9 @@
 
 Set up: Honmoon is published on npmjs.com, publicly, and GitHub publishes
 each new version (`.github/workflows/publish.yml`, through trusted
-publishing). The app workflows for Mira, Rumi and Zoey are next. This page
-is how it works and how it was set up.
+publishing). Mira, Rumi and Zoey install it from there, test every push and
+deploy to Firebase Hosting on their own version tags. This page is how it
+works and how it was set up.
 
 The package is called **`@greenblacksky/honmoon`**. The scope (`@greenblacksky`)
 is your account name in lowercase, and the engine keeps its own name after
@@ -90,30 +91,66 @@ happens in a repo (a push, a tag, a pull request). The script is a YAML
 file in `.github/workflows/`. Think of it as a `Makefile` that GitHub runs
 for you and reports on with a ✓ or ✗ next to each commit.
 
-The plan is two kinds of workflow:
+Every repo has the same two kinds of workflow:
 
 ```
-honmoon repo                         each app repo (mira, rumi, zoey)
-────────────                         ───────────────────────────────
-push / pull request                  push / pull request
-  → check, lint, test                  → install @greenblacksky/honmoon from npm
-                                       → check, lint, build, Playwright tests
-tag v0.5.0                           push to main (later, with Firebase)
-  → check, lint, test                  → build, deploy dist/ to Firebase Hosting
+honmoon repo                           each app repo (mira, rumi, zoey)
+────────────                           ───────────────────────────────
+push to any branch (test.yml)          push to any branch (test.yml)
+  → format check, lint, check, test      → install @greenblacksky/honmoon from npm
+                                         → format check, lint, check,
+                                           build, Playwright tests
+                                       pull request (firebase-hosting-pull-request.yml)
+                                         → build, deploy a temporary preview site
+tag v0.5.0 (publish.yml)               tag v1.3.0 (release.yml)
+  → the tests again                      → the tests again
+  → the commit must be on main           → the commit must be on main
+  → the tag must match package.json      → build, deploy dist/ to the live site
   → publish @greenblacksky/honmoon 0.5.0
 ```
 
+In every repo a ruleset on `main` asks for a pull request and lets it merge
+only when the **Tests** check is green. (The ruleset screen offers a check
+only after it has run once, so push `test.yml` before creating the
+ruleset.) Tags aren't covered by it; the workflows' "on main" check is what
+stops a tag on an unmerged commit from being published or deployed.
+
 ### Releasing a new engine version
 
+`main` only takes pull requests, so the version bump goes through one too.
 From the `honmoon` folder:
 
 ```
-npm version minor          0.4.0 → 0.5.0, commits and tags v0.5.0
-git push --follow-tags     GitHub sees the tag and publishes
+git switch -c release-0.5.0
+npm version minor --no-git-tag-version     0.4.1 → 0.5.0 in package.json, no tag yet
+git commit -am "0.5.0"
+git push -u origin release-0.5.0           open a PR, merge it when Tests is green
+git switch main
+git pull
+git tag v0.5.0
+git push origin v0.5.0                     GitHub sees the tag and publishes
 ```
 
-Then raise the range in each app (`"@greenblacksky/honmoon": "^0.5.0"`), if
-the apps need the new version.
+Use `patch` instead of `minor` for a fix (0.4.1 → 0.4.2). A published
+version is permanent: if the tag was wrong, delete the tag, fix things and
+tag the next version.
+
+### How a new engine version reaches the apps
+
+Locally the apps use the `honmoon/` folder directly. On GitHub they install
+the newest **published** version that fits their range, at the time they
+build. So:
+
+- **Patch releases** (0.4.1 → 0.4.2) fit `^0.4.0` and are picked up by the
+  next app build. Publishing doesn't rebuild the apps: to put a new patch
+  on the live site, tag a new app version or press *Run workflow* on the
+  app's Release workflow.
+- **Minor releases** (0.4 → 0.5) don't fit: below 1.0, `^0.4.0` means
+  0.4.x only. Raise the range in each app (`"@greenblacksky/honmoon":
+  "^0.5.0"`) in a PR, then release the app.
+- **Order matters.** If an app change needs an engine change, publish
+  Honmoon first. Until then the app's tests on GitHub run against the old
+  published engine and may fail even though everything works locally.
 
 ### Letting GitHub publish: trusted publishing
 
@@ -130,67 +167,25 @@ in `honmoon/`), and let GitHub do every release after that. (Trusted
 publishing is newish. If npm's screens look different when you set it up,
 its documentation has the current steps.)
 
-### `honmoon/.github/workflows/publish.yml`
+### The workflow files
 
-```yaml
-name: Publish
-on:
-  push:
-    tags: ['v*']
-permissions:
-  contents: read
-  id-token: write          # proves to npm that this run is the trusted workflow
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@latest   # trusted publishing needs a recent npm
-      - run: npm install
-      - run: npm run check
-      - run: npm run lint
-      - run: npm test
-      - run: npm publish
-```
+The workflows themselves, each with a comment at the top saying what it does:
 
-### `mira/.github/workflows/ci.yml` (same for rumi and zoey)
-
-```yaml
-name: CI
-on: [push, pull_request]
-permissions:
-  contents: read
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install    # finds @greenblacksky/honmoon on npmjs.com
-      - run: npm run check
-      - run: npm run lint
-      - run: npx playwright install --with-deps chromium
-      - run: npm test       # builds dist/ and runs the Playwright tests
-```
+- `honmoon/.github/workflows/test.yml` and `publish.yml` (`publish.yml`
+  calls `test.yml` before publishing).
+- In each app: `test.yml`, `release.yml` (calls `test.yml`, then deploys)
+  and `firebase-hosting-pull-request.yml`.
 
 The package is public, so the apps need no token or permissions to install
 it.
 
-### Deploying (later, with Firebase)
+### Deploying to Firebase Hosting
 
-Once the Firebase project exists (see the Firebase section in CLAUDE.md),
-add a deploy job to each app's workflow that runs on pushes to `main`.
-Firebase's official action `FirebaseExtended/action-hosting-deploy` uploads
-`dist/` to that app's Hosting site. It needs one secret, a Firebase service
-account key, saved under the repo's *Settings → Secrets and variables →
-Actions*. It never goes in the code. Pull requests can get a temporary
-preview address the same way.
+The apps deploy with Firebase's official action,
+`FirebaseExtended/action-hosting-deploy`, which uploads `dist/` to the
+app's Hosting site. It needs one secret, a Firebase service account key,
+saved under the repo's *Settings → Secrets and variables → Actions*. It
+never goes in the code.
 
 ## If you'd rather keep it private
 
@@ -216,5 +211,3 @@ Use GitHub Packages instead. The differences from the above:
   small.
 - **Published versions are permanent.** You can't re-publish `0.5.0` with
   different contents. Bump to `0.5.1` instead.
-- **Not tested yet.** The workflows above are a starting point. The first
-  real run will show whether anything needs adjusting.
